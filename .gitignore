@@ -1,0 +1,20 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Mobile native builds (generated via cap add)
+android/
+ios/
+.capacitor/
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# Coverage & test artifacts
+coverage/
+.vitest/

@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pikala-yellow: #FFCB05;
+  --color-pikala-yellow-dark: #E0AE00;
+  --color-pikala-navy: #1D2C5E;
+  --color-pikala-blue: #2A75BB;
+  --color-pikala-green: #10B981;
+  --color-pikala-amber: #F59E0B;
+  --color-pikala-red: #EF4444;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #f8fafc;
+    color: #1D2C5E;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+/* Regole obbligatorie per <dialog> nativo modale e scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(29, 44, 94, 0.62);
+  backdrop-filter: blur(3px);
+}
