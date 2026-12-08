@@ -1,3 +1,4 @@
+import { resolveExpansionBySetId } from '../data/expansionCatalog';
 import { STARTER_SETS_SEED } from '../data/starterSetsSeed';
 import type {
   CachedSetData,
@@ -35,7 +36,6 @@ interface PersistedVaultPayload {
   brotherCollection?: PikalaVault['brotherCollection'];
   scannerSettings: ScannerSettings;
   cachedSetIndex?: Record<string, PersistedSetSummary>;
-  // Supporto retrocompatibile se un backup completo contiene cachedSets completi
   cachedSets?: Record<string, CachedSetData>;
 }
 
@@ -44,6 +44,13 @@ function generateLocalId(): string {
     return crypto.randomUUID();
   }
   return `pikala-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function compareCollectorNumbers(a: string, b: string): number {
+  const numA = parseInt(a.split('/')[0]?.replace(/\D+/g, '') || '9999', 10);
+  const numB = parseInt(b.split('/')[0]?.replace(/\D+/g, '') || '9999', 10);
+  if (numA !== numB) return numA - numB;
+  return a.localeCompare(b);
 }
 
 export function createSeedSetsMap(): Record<string, CachedSetData> {
@@ -74,6 +81,79 @@ export function createProfileVault(name: string, avatarId: string): PikalaVault 
   };
 }
 
+/**
+ * Inserisce in modo sincrono eventuali carte mancanti dentro cachedSets[setId],
+ * creando il raccoglitore dell'espansione se nuovo e ordinando per numero carta.
+ */
+export function ensureCardsInCachedSetsSync(
+  vault: PikalaVault,
+  cards: CatalogCard[],
+  setNames?: Record<string, { name: string; totalCards: number }>
+): { nextVault: PikalaVault; touchedSets: CachedSetData[] } {
+  if (cards.length === 0) {
+    return { nextVault: vault, touchedSets: [] };
+  }
+
+  const updatedSets: Record<string, CachedSetData> = { ...vault.cachedSets };
+  const touchedSetIds = new Set<string>();
+
+  for (const card of cards) {
+    const existingSet = updatedSets[card.setId];
+    if (!existingSet) {
+      const catalogMeta = resolveExpansionBySetId(card.setId);
+      const apiMeta = setNames?.[card.setId];
+      updatedSets[card.setId] = {
+        setId: card.setId,
+        name: catalogMeta?.name ?? apiMeta?.name ?? card.setId.toUpperCase(),
+        totalCards: catalogMeta?.printedTotal ?? apiMeta?.totalCards ?? 150,
+        fetchedAt: new Date().toISOString(),
+        isSeedSubset: true,
+        cards: [card],
+      };
+      touchedSetIds.add(card.setId);
+      continue;
+    }
+
+    const idx = existingSet.cards.findIndex((c) => c.cardId === card.cardId);
+    if (idx === -1) {
+      const mergedCards = [...existingSet.cards, card].sort((a, b) =>
+        compareCollectorNumbers(a.number, b.number)
+      );
+      updatedSets[card.setId] = {
+        ...existingSet,
+        fetchedAt: new Date().toISOString(),
+        cards: mergedCards,
+      };
+      touchedSetIds.add(card.setId);
+    } else if (card.marketPriceEur && !existingSet.cards[idx].marketPriceEur) {
+      const copy = [...existingSet.cards];
+      copy[idx] = { ...copy[idx], marketPriceEur: card.marketPriceEur };
+      updatedSets[card.setId] = { ...existingSet, cards: copy };
+      touchedSetIds.add(card.setId);
+    }
+  }
+
+  if (touchedSetIds.size === 0) {
+    return { nextVault: vault, touchedSets: [] };
+  }
+
+  const touchedSets = Array.from(touchedSetIds).map((id) => updatedSets[id]);
+  const nextVault: PikalaVault = { ...vault, cachedSets: updatedSets };
+  return { nextVault, touchedSets };
+}
+
+function ownedEntriesAsCatalogCards(cardsMap: Record<string, CardEntry>): CatalogCard[] {
+  return Object.values(cardsMap).map((entry) => ({
+    cardId: entry.cardId,
+    setId: entry.setId,
+    number: entry.number,
+    name: entry.name,
+    rarity: entry.rarity,
+    imageSmall: entry.imageSmall,
+    marketPriceEur: entry.marketPriceEur,
+  }));
+}
+
 export function loadVaultFromStorage(): PikalaVault | null {
   try {
     const raw = localStorage.getItem(VAULT_STORAGE_KEY);
@@ -93,7 +173,7 @@ export function loadVaultFromStorage(): PikalaVault | null {
       }
     }
 
-    return {
+    const initialVault: PikalaVault = {
       myCollection: {
         schemaVersion: 1,
         profile: parsed.myCollection.profile,
@@ -106,6 +186,13 @@ export function loadVaultFromStorage(): PikalaVault | null {
       },
       cachedSets: baseSets,
     };
+
+    // Assicura subito al boot che tutte le carte possedute/wishlist compaiano nei rispettivi raccoglitori
+    const { nextVault } = ensureCardsInCachedSetsSync(
+      initialVault,
+      ownedEntriesAsCatalogCards(initialVault.myCollection.cards)
+    );
+    return nextVault;
   } catch {
     return null;
   }
@@ -138,26 +225,61 @@ export function saveVaultToStorage(vault: PikalaVault): void {
 }
 
 /**
- * Idrata i set completi da IndexedDB sopra al seed iniziale senza bloccare il primo render.
+ * Unisce i set scaricati da IndexedDB SOLO dentro cachedSets dello stato più recente,
+ * senza mai toccare myCollection.cards.
  */
-export async function hydrateCachedSetsFromIdb(vault: PikalaVault): Promise<PikalaVault> {
-  const idbSets = await getAllCachedSetsFromIdb();
+export function mergeIdbSetsIntoCurrentVault(
+  currentVault: PikalaVault,
+  idbSets: Record<string, CachedSetData>
+): PikalaVault {
   if (Object.keys(idbSets).length === 0) {
-    return vault;
+    return currentVault;
   }
 
-  const mergedSets: Record<string, CachedSetData> = { ...vault.cachedSets };
+  const mergedSets: Record<string, CachedSetData> = { ...currentVault.cachedSets };
+  let changed = false;
+
   for (const [setId, idbSet] of Object.entries(idbSets)) {
     const existing = mergedSets[setId];
-    if (!existing || existing.isSeedSubset || idbSet.cards.length >= existing.cards.length) {
+    if (!existing) {
       mergedSets[setId] = idbSet;
+      changed = true;
+      continue;
+    }
+
+    if (existing.isSeedSubset && !idbSet.isSeedSubset) {
+      mergedSets[setId] = idbSet;
+      changed = true;
+    } else if (idbSet.cards.length > existing.cards.length) {
+      // Unisce eventuali carte aggiunte localmente nel frattempo con quelle presenti in IDB
+      const byId = new Map<string, CatalogCard>();
+      for (const c of idbSet.cards) byId.set(c.cardId, c);
+      for (const c of existing.cards) byId.set(c.cardId, c);
+      mergedSets[setId] = {
+        ...idbSet,
+        cards: Array.from(byId.values()).sort((a, b) =>
+          compareCollectorNumbers(a.number, b.number)
+        ),
+      };
+      changed = true;
     }
   }
 
-  return {
-    ...vault,
-    cachedSets: mergedSets,
-  };
+  if (!changed) {
+    return currentVault;
+  }
+
+  const withIdb: PikalaVault = { ...currentVault, cachedSets: mergedSets };
+  const { nextVault } = ensureCardsInCachedSetsSync(
+    withIdb,
+    ownedEntriesAsCatalogCards(currentVault.myCollection.cards)
+  );
+  return nextVault;
+}
+
+export async function hydrateCachedSetsFromIdb(vault: PikalaVault): Promise<PikalaVault> {
+  const idbSets = await getAllCachedSetsFromIdb();
+  return mergeIdbSetsIntoCurrentVault(vault, idbSets);
 }
 
 export async function cacheSetInVault(
@@ -181,49 +303,11 @@ export async function mergeDiscoveredCardsIntoCache(
   cards: CatalogCard[],
   setNames?: Record<string, { name: string; totalCards: number }>
 ): Promise<PikalaVault> {
-  if (cards.length === 0) return vault;
-
-  const updatedSets: Record<string, CachedSetData> = { ...vault.cachedSets };
-  const touchedSetIds = new Set<string>();
-
-  for (const card of cards) {
-    const existingSet = updatedSets[card.setId];
-    if (!existingSet) {
-      const meta = setNames?.[card.setId];
-      updatedSets[card.setId] = {
-        setId: card.setId,
-        name: meta?.name ?? card.setId.toUpperCase(),
-        totalCards: meta?.totalCards ?? 100,
-        fetchedAt: new Date().toISOString(),
-        isSeedSubset: true,
-        cards: [card],
-      };
-      touchedSetIds.add(card.setId);
-      continue;
-    }
-
-    const idx = existingSet.cards.findIndex((c) => c.cardId === card.cardId);
-    if (idx === -1) {
-      updatedSets[card.setId] = {
-        ...existingSet,
-        fetchedAt: new Date().toISOString(),
-        cards: [...existingSet.cards, card],
-      };
-      touchedSetIds.add(card.setId);
-    } else if (card.marketPriceEur && !existingSet.cards[idx].marketPriceEur) {
-      const copy = [...existingSet.cards];
-      copy[idx] = { ...copy[idx], marketPriceEur: card.marketPriceEur };
-      updatedSets[card.setId] = { ...existingSet, cards: copy };
-      touchedSetIds.add(card.setId);
-    }
+  const { nextVault, touchedSets } = ensureCardsInCachedSetsSync(vault, cards, setNames);
+  if (touchedSets.length > 0) {
+    await Promise.all(touchedSets.map((s) => saveCachedSetToIdb(s)));
+    saveVaultToStorage(nextVault);
   }
-
-  await Promise.all(
-    Array.from(touchedSetIds).map((setId) => saveCachedSetToIdb(updatedSets[setId]))
-  );
-
-  const nextVault: PikalaVault = { ...vault, cachedSets: updatedSets };
-  saveVaultToStorage(nextVault);
   return nextVault;
 }
 
@@ -305,19 +389,27 @@ export function adjustCardQty(
       ...card,
       marketPriceEur: card.marketPriceEur ?? existing?.marketPriceEur,
       qty: nextQty,
-      // Se aggiunta alla collezione (>=1), esce automaticamente dalla wishlist
       isWishlist: nextQty >= 1 ? false : Boolean(existing?.isWishlist),
       updatedAt: new Date().toISOString(),
     };
   }
 
-  const nextVault: PikalaVault = {
+  let nextVault: PikalaVault = {
     ...vault,
     myCollection: {
       ...vault.myCollection,
       cards: nextCards,
     },
   };
+
+  if (nextQty > 0) {
+    const ensured = ensureCardsInCachedSetsSync(nextVault, [card]);
+    nextVault = ensured.nextVault;
+    if (ensured.touchedSets.length > 0) {
+      void Promise.all(ensured.touchedSets.map((s) => saveCachedSetToIdb(s)));
+    }
+  }
+
   saveVaultToStorage(nextVault);
   return nextVault;
 }
@@ -326,7 +418,6 @@ export function toggleWishlist(vault: PikalaVault, card: CatalogCard): PikalaVau
   const existing = vault.myCollection.cards[card.cardId];
   const currentQty = existing?.qty ?? 0;
   if (currentQty > 0) {
-    // [REQ-04]: Wishlist si applica alle carte non possedute (qty == 0)
     return vault;
   }
 
@@ -345,13 +436,22 @@ export function toggleWishlist(vault: PikalaVault, card: CatalogCard): PikalaVau
     };
   }
 
-  const nextVault: PikalaVault = {
+  let nextVault: PikalaVault = {
     ...vault,
     myCollection: {
       ...vault.myCollection,
       cards: nextCards,
     },
   };
+
+  if (nextWishlist) {
+    const ensured = ensureCardsInCachedSetsSync(nextVault, [card]);
+    nextVault = ensured.nextVault;
+    if (ensured.touchedSets.length > 0) {
+      void Promise.all(ensured.touchedSets.map((s) => saveCachedSetToIdb(s)));
+    }
+  }
+
   saveVaultToStorage(nextVault);
   return nextVault;
 }
@@ -377,15 +477,21 @@ export function batchAddScannedCards(
     };
   }
 
-  const nextVault: PikalaVault = {
+  const withCards: PikalaVault = {
     ...vault,
     myCollection: {
       ...vault.myCollection,
       cards: nextCards,
     },
   };
-  saveVaultToStorage(nextVault);
-  return nextVault;
+
+  const ensured = ensureCardsInCachedSetsSync(withCards, cards);
+  if (ensured.touchedSets.length > 0) {
+    void Promise.all(ensured.touchedSets.map((s) => saveCachedSetToIdb(s)));
+  }
+
+  saveVaultToStorage(ensured.nextVault);
+  return ensured.nextVault;
 }
 
 export function applyTradeToVault(
@@ -483,6 +589,29 @@ export interface BrotherImportResult {
 }
 
 /**
+ * Riconosce se un testo JSON corrisponde a uno snapshot condiviso da un fratello (Fratelli Dex, schema v1)
+ * distinguendolo dalle liste semplici [{ nome, numero }] e dai backup completi del vault.
+ */
+export function isBrotherCollectionSnapshotJson(rawJson: string): boolean {
+  const cleaned = rawJson.replace(/^\uFEFF/, '').trim();
+  if (!cleaned || !cleaned.startsWith('{')) return false;
+  try {
+    const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    if (parsed.type === 'pikala_full_backup') return false;
+    const profile = parsed.profile as Record<string, unknown> | undefined;
+    const cards = parsed.cards;
+    return (
+      parsed.schemaVersion === 1 &&
+      Boolean(profile && typeof profile === 'object' && typeof profile.name === 'string' && profile.name.trim()) &&
+      Boolean(cards && typeof cards === 'object' && !Array.isArray(cards))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * [REQ-12] Valida e salva lo snapshot del fratello in brotherCollection (sola lettura),
  * senza toccare myCollection.
  */
@@ -492,7 +621,7 @@ export function validateAndImportBrotherJson(
 ): BrotherImportResult {
   let raw: unknown;
   try {
-    raw = JSON.parse(jsonText);
+    raw = JSON.parse(jsonText.replace(/^\uFEFF/, '').trim());
   } catch {
     throw new Error('Il file selezionato non è un JSON valido.');
   }

@@ -1,5 +1,5 @@
 import { Heart, Minus, Plus } from 'lucide-react';
-import { formatEur, getEffectiveCardPriceEur } from '../../services/pricingEngine';
+import { formatEur, getCardPriceBreakdown } from '../../services/pricingEngine';
 import type { CatalogCard } from '../../types/vault';
 
 interface CardSlotProps {
@@ -23,7 +23,7 @@ export function CardSlot({
 }: CardSlotProps) {
   const isOwned = qty >= 1;
   const isDupe = qty >= 2;
-  const { priceEur, isEstimate } = getEffectiveCardPriceEur(card);
+  const { marketEur, retailEbayEur, isEstimate } = getCardPriceBreakdown(card);
 
   return (
     <article
@@ -85,14 +85,24 @@ export function CardSlot({
         )}
       </div>
 
-      <div className="mt-1.5 px-0.5">
+      <div className="mt-1.5 px-0.5 space-y-0.5">
         <p className="text-xs font-extrabold text-pikala-navy truncate">{card.name}</p>
-        <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500">
-          <span className="tabular-nums">{card.number}</span>
-          <span title={isEstimate ? 'Stima per rarità' : 'Prezzo Cardmarket'}>
+        <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 gap-1">
+          <span className="tabular-nums truncate">{card.number}</span>
+          <span
+            className="tabular-nums shrink-0"
+            title={isEstimate ? 'Prezzo medio (stima rarità)' : 'Prezzo medio Cardmarket'}
+          >
             {isEstimate ? '~' : ''}
-            {formatEur(priceEur)}
+            {formatEur(marketEur)}
           </span>
+        </div>
+        <div
+          className="flex items-center justify-between text-[9px] font-bold text-amber-800 gap-1"
+          title="Stima prezzo vendita negozio / eBay"
+        >
+          <span className="truncate">Negozio/eBay</span>
+          <span className="tabular-nums shrink-0">~{formatEur(retailEbayEur)}</span>
         </div>
       </div>
 

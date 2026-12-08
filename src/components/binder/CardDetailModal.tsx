@@ -1,6 +1,10 @@
-import { Heart, Minus, Plus } from 'lucide-react';
+import { ExternalLink, Heart, Minus, Plus } from 'lucide-react';
 import { getRarityMetadata } from '../../data/rarityFallbackPrices';
-import { formatEur, getEffectiveCardPriceEur } from '../../services/pricingEngine';
+import {
+  buildEbaySoldSearchUrl,
+  formatEur,
+  getCardPriceBreakdown,
+} from '../../services/pricingEngine';
 import type { CardEntry, CatalogCard } from '../../types/vault';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -29,8 +33,10 @@ export function CardDetailModal({
 
   const qty = entry?.qty ?? 0;
   const isWishlist = Boolean(entry?.isWishlist);
-  const { priceEur, isEstimate } = getEffectiveCardPriceEur(card);
+  const { marketEur, retailEbayEur, retailMinEur, retailMaxEur, isEstimate } =
+    getCardPriceBreakdown(card);
   const rarityInfo = getRarityMetadata(card.rarity);
+  const ebaySoldUrl = buildEbaySoldSearchUrl(card);
 
   return (
     <ModalDialog open={Boolean(card)} onClose={onClose} title={card.name} maxWidthClass="max-w-md">
@@ -56,12 +62,39 @@ export function CardDetailModal({
             <p className="text-slate-600 font-semibold">
               Rarità: <span className="font-bold text-pikala-navy">{rarityInfo.labelIt}</span>
             </p>
-            <div className="rounded-xl bg-slate-100 p-2.5">
-              <p className="text-xs text-slate-500 font-bold">
-                {isEstimate ? 'Stima indicativa (per rarità)' : 'Trend di mercato stimato'}
-              </p>
-              <p className="text-lg font-black text-pikala-navy">{formatEur(priceEur)}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-slate-100 p-2.5">
+                <p className="text-[11px] text-slate-500 font-bold leading-tight">
+                  {isEstimate ? 'Prezzo medio (stima)' : 'Prezzo medio'}
+                </p>
+                <p className="text-base font-black text-pikala-navy mt-0.5">
+                  {formatEur(marketEur)}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500">
+                  {isEstimate ? 'Per rarità' : 'Cardmarket'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-amber-50 border border-amber-200/80 p-2.5">
+                <p className="text-[11px] text-amber-900 font-bold leading-tight">
+                  Negozio / eBay
+                </p>
+                <p className="text-base font-black text-amber-950 mt-0.5">
+                  ~{formatEur(retailEbayEur)}
+                </p>
+                <p className="text-[10px] font-semibold text-amber-800 tabular-nums">
+                  {formatEur(retailMinEur)} – {formatEur(retailMaxEur)}
+                </p>
+              </div>
             </div>
+            <a
+              href={ebaySoldUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-extrabold text-pikala-blue hover:underline"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Controlla venduti reali su eBay
+            </a>
           </div>
         </div>
 

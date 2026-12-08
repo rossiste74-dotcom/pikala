@@ -10,12 +10,60 @@
   --color-pikala-red: #EF4444;
 }
 
+/* Segue le linee guida Modern Web Guidance: color-scheme su :root + sync con <meta name="color-scheme"> */
+:root {
+  --pikala-bg-light: #f8fafc;
+  --pikala-bg-dark: #0b1224;
+  --pikala-text-light: #1d2c5e;
+  --pikala-text-dark: #f1f5f9;
+  --pikala-accent-light: #2a75bb;
+  --pikala-accent-dark: #ffcb05;
+  --pikala-scroll-track-light: #e2e8f0;
+  --pikala-scroll-track-dark: #131d38;
+  --pikala-scroll-thumb-light: #94a3b8;
+  --pikala-scroll-thumb-dark: #475569;
+
+  --pikala-bg: var(--pikala-bg-light);
+  --pikala-text: var(--pikala-text-light);
+  --pikala-accent: var(--pikala-accent-light);
+  --pikala-scroll-track: var(--pikala-scroll-track-light);
+  --pikala-scroll-thumb: var(--pikala-scroll-thumb-light);
+
+  @media (prefers-color-scheme: dark) {
+    --pikala-bg: var(--pikala-bg-dark);
+    --pikala-text: var(--pikala-text-dark);
+    --pikala-accent: var(--pikala-accent-dark);
+    --pikala-scroll-track: var(--pikala-scroll-track-dark);
+    --pikala-scroll-thumb: var(--pikala-scroll-thumb-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --pikala-bg: light-dark(var(--pikala-bg-light), var(--pikala-bg-dark));
+    --pikala-text: light-dark(var(--pikala-text-light), var(--pikala-text-dark));
+    --pikala-accent: light-dark(var(--pikala-accent-light), var(--pikala-accent-dark));
+    --pikala-scroll-track: light-dark(var(--pikala-scroll-track-light), var(--pikala-scroll-track-dark));
+    --pikala-scroll-thumb: light-dark(var(--pikala-scroll-thumb-light), var(--pikala-scroll-thumb-dark));
+  }
+
+  color-scheme: light dark;
+  accent-color: var(--pikala-accent);
+  scrollbar-color: var(--pikala-scroll-thumb) var(--pikala-scroll-track);
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+}
+
 @layer base {
   html,
   body {
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #f8fafc;
-    color: #1D2C5E;
+    background-color: var(--pikala-bg);
+    color: var(--pikala-text);
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -44,6 +92,358 @@ dialog[open] {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(29, 44, 94, 0.62);
+  background-color: rgba(11, 18, 36, 0.72);
   backdrop-filter: blur(3px);
+}
+
+/* Palette Tema Scuro PikaLa (attiva su override manuale "dark" oppure sistema scuro senza override "light") */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --pikala-dark-active: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --pikala-dark-active: 1;
+  }
+}
+
+/* Applica la palette dark a tutte le superfici, card, input, nav e testi preservando contrasto su bottoni gialli */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-app-shell,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) body {
+  background-color: #0b1224;
+  color: #f1f5f9;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header {
+  background-color: #101b3b;
+  border-color: rgba(96, 165, 250, 0.22);
+  color: #f8fafc;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header-brand {
+  color: #ffcb05;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header-sub {
+  color: #cbd5e1;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header-scan,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header-profile.is-active {
+  background-color: #ffcb05;
+  color: #14204a;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header-profile:not(.is-active) {
+  background-color: #1b2a52;
+  border-color: #2d4278;
+  color: #f8fafc;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-bottom-nav {
+  background-color: rgba(14, 23, 48, 0.96);
+  border-color: #243561;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-white,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-white\/95 {
+  background-color: #131d38;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-50\/70 {
+  background-color: #0f1830;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-100,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-100\/80 {
+  background-color: #1b284a;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-200\/70 {
+  background-color: #1e2d54;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-100,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-300\/70,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .divide-slate-100 > :not(:last-child) {
+  border-color: #243561;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-pikala-navy {
+  color: #f1f5f9;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) :not(.pikala-header).bg-pikala-yellow.text-pikala-navy,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) :not(.pikala-header).bg-pikala-yellow .text-pikala-navy {
+  color: #14204a;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header .pikala-header-brand {
+  color: #ffcb05;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header .pikala-header-profile:not(.is-active) {
+  background-color: #1e3163;
+  border-color: #3b569c;
+  color: #ffcb05;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .pikala-header .pikala-header-profile.is-active {
+  background-color: #ffcb05;
+  border-color: #ffcb05;
+  color: #14204a;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-pikala-blue {
+  color: #60a5fa;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-700 {
+  color: #e2e8f0;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-600 {
+  color: #cbd5e1;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-500 {
+  color: #94a3b8;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-blue-50 {
+  background-color: #172b54;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-blue-200 {
+  border-color: #274785;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-emerald-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-emerald-100 {
+  background-color: #0f2e28;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-emerald-200 {
+  border-color: #1d574a;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-700,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-900 {
+  color: #6ee7b7;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-100 {
+  background-color: #2e220d;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-amber-200\/80,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-amber-300 {
+  border-color: #664917;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-700,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-900,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-950 {
+  color: #fcd34d;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-rose-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-rose-100 {
+  background-color: #351422;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-rose-200 {
+  border-color: #6b2442;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-600,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-700,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-800 {
+  color: #fda4af;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) input,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) select,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) textarea {
+  background-color: #0f1830;
+  color: #f1f5f9;
+  border-color: #2d4073;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-app-shell,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) body {
+    background-color: #0b1224;
+    color: #f1f5f9;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header {
+    background-color: #101b3b;
+    border-color: rgba(96, 165, 250, 0.22);
+    color: #f8fafc;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header-brand {
+    color: #ffcb05;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header-sub {
+    color: #cbd5e1;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header-scan,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header-profile.is-active {
+    background-color: #ffcb05;
+    color: #14204a;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header-profile:not(.is-active) {
+    background-color: #1b2a52;
+    border-color: #2d4278;
+    color: #f8fafc;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-bottom-nav {
+    background-color: rgba(14, 23, 48, 0.96);
+    border-color: #243561;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-white,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-white\/95 {
+    background-color: #131d38;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-50\/70 {
+    background-color: #0f1830;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-100,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-100\/80 {
+    background-color: #1b284a;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-200\/70 {
+    background-color: #1e2d54;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-100,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-300\/70,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .divide-slate-100 > :not(:last-child) {
+    border-color: #243561;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-pikala-navy {
+    color: #f1f5f9;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) :not(.pikala-header).bg-pikala-yellow.text-pikala-navy,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) :not(.pikala-header).bg-pikala-yellow .text-pikala-navy {
+    color: #14204a;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header .pikala-header-brand {
+    color: #ffcb05;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header .pikala-header-profile:not(.is-active) {
+    background-color: #1e3163;
+    border-color: #3b569c;
+    color: #ffcb05;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .pikala-header .pikala-header-profile.is-active {
+    background-color: #ffcb05;
+    border-color: #ffcb05;
+    color: #14204a;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-pikala-blue {
+    color: #60a5fa;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-700 {
+    color: #e2e8f0;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-600 {
+    color: #cbd5e1;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-500 {
+    color: #94a3b8;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-blue-50 {
+    background-color: #172b54;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-blue-200 {
+    border-color: #274785;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-emerald-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-emerald-100 {
+    background-color: #0f2e28;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-emerald-200 {
+    border-color: #1d574a;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-700,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-900 {
+    color: #6ee7b7;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-100 {
+    background-color: #2e220d;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-amber-200\/80,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-amber-300 {
+    border-color: #664917;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-700,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-900,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-950 {
+    color: #fcd34d;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-rose-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-rose-100 {
+    background-color: #351422;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-rose-200 {
+    border-color: #6b2442;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-600,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-700,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-800 {
+    color: #fda4af;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) input,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) select,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) textarea {
+    background-color: #0f1830;
+    color: #f1f5f9;
+    border-color: #2d4073;
+  }
 }

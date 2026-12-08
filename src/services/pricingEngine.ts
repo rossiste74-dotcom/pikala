@@ -78,6 +78,57 @@ export function getEffectiveCardPriceEur(card: Pick<CatalogCard, 'marketPriceEur
   };
 }
 
+export interface CardPriceBreakdown {
+  marketEur: number;
+  retailEbayEur: number;
+  retailMinEur: number;
+  retailMaxEur: number;
+  isEstimate: boolean;
+}
+
+function roundEur(value: number): number {
+  return Number(value.toFixed(2));
+}
+
+/**
+ * Calcola il prezzo medio di mercato (Cardmarket/rarità) e la stima del prezzo di vendita
+ * in negozio fisico / eBay (che include commissioni marketplace ~13% e ricarico retail).
+ */
+export function getCardPriceBreakdown(
+  card: Pick<CatalogCard, 'marketPriceEur' | 'rarity'>
+): CardPriceBreakdown {
+  const { priceEur: marketEur, isEstimate } = getEffectiveCardPriceEur(card);
+
+  let retailMinEur: number;
+  let retailMaxEur: number;
+
+  if (marketEur < 1) {
+    retailMinEur = roundEur(Math.max(0.5, marketEur * 1.35));
+    retailMaxEur = roundEur(Math.max(1.0, marketEur * 1.75));
+  } else if (marketEur <= 15) {
+    retailMinEur = roundEur(marketEur * 1.22);
+    retailMaxEur = roundEur(marketEur * 1.38);
+  } else {
+    retailMinEur = roundEur(marketEur * 1.15);
+    retailMaxEur = roundEur(marketEur * 1.28);
+  }
+
+  const retailEbayEur = roundEur((retailMinEur + retailMaxEur) / 2);
+
+  return {
+    marketEur,
+    retailEbayEur,
+    retailMinEur,
+    retailMaxEur,
+    isEstimate,
+  };
+}
+
+export function buildEbaySoldSearchUrl(card: Pick<CatalogCard, 'name' | 'number'>): string {
+  const query = `Pokemon ${card.name} ${card.number}`.trim();
+  return `https://www.ebay.it/sch/i.html?_nkw=${encodeURIComponent(query)}&LH_Sold=1&LH_Complete=1`;
+}
+
 export function formatEur(amount: number): string {
   return `${amount.toFixed(2).replace('.', ',')} €`;
 }

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Heart, Plus, ShieldCheck } from 'lucide-react';
-import { formatEur, getEffectiveCardPriceEur } from '../../services/pricingEngine';
+import {
+  formatEur,
+  getCardPriceBreakdown,
+  getEffectiveCardPriceEur,
+} from '../../services/pricingEngine';
 import type { CatalogCard, PikalaVault, TradePreloadPayload, TradeSlotItem } from '../../types/vault';
 import { AntiFakeModal } from './AntiFakeModal';
 import { TradeFairnessCalculator } from './TradeFairnessCalculator';
@@ -146,7 +150,7 @@ export function TradeView({
           ) : (
             <ul className="divide-y divide-slate-100">
               {myDupes.map((card) => {
-                const { priceEur } = getEffectiveCardPriceEur(card);
+                const { marketEur, retailEbayEur } = getCardPriceBreakdown(card);
                 return (
                   <li key={card.cardId} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -166,8 +170,13 @@ export function TradeView({
                           {card.number} ·{' '}
                           <span className="text-pikala-blue font-extrabold">
                             {card.qty - 1} {card.qty - 1 === 1 ? 'doppia' : 'doppie'}
-                          </span>{' '}
-                          · {formatEur(priceEur)}
+                          </span>
+                        </p>
+                        <p className="text-[11px] font-bold text-slate-600">
+                          Medio {formatEur(marketEur)} ·{' '}
+                          <span className="text-amber-800">
+                            Negozio/eBay ~{formatEur(retailEbayEur)}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -198,7 +207,7 @@ export function TradeView({
           ) : (
             <ul className="divide-y divide-slate-100">
               {myWishlist.map((card) => {
-                const { priceEur } = getEffectiveCardPriceEur(card);
+                const { marketEur, retailEbayEur } = getCardPriceBreakdown(card);
                 return (
                   <li key={card.cardId} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -216,7 +225,13 @@ export function TradeView({
                           <span className="truncate">{card.name}</span>
                         </p>
                         <p className="text-xs font-semibold text-slate-500">
-                          {card.number} · {card.rarity} · {formatEur(priceEur)}
+                          {card.number} · {card.rarity}
+                        </p>
+                        <p className="text-[11px] font-bold text-slate-600">
+                          Medio {formatEur(marketEur)} ·{' '}
+                          <span className="text-amber-800">
+                            Negozio/eBay ~{formatEur(retailEbayEur)}
+                          </span>
                         </p>
                       </div>
                     </div>

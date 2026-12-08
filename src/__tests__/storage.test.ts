@@ -106,4 +106,23 @@ describe('storage.ts — Vault, Doppie, Wishlist & Privacy Fratelli', () => {
       validateAndImportBrotherJson(vault, JSON.stringify({ schemaVersion: 99 }))
     ).toThrow();
   });
+
+  it('inserisce automaticamente in cachedSets una carta aggiunta da un set nuovo', () => {
+    let vault = createProfileVault('Leo', 'pikachu');
+    const newSetCard: CatalogCard = {
+      cardId: 'sv6-100',
+      setId: 'sv6',
+      number: '100/167',
+      name: 'Teal Mask Ogerpon ex',
+      rarity: 'Double Rare',
+      imageSmall: 'https://images.pokemontcg.io/sv6/100.png',
+      marketPriceEur: 4.0,
+    };
+
+    vault = adjustCardQty(vault, newSetCard, 1);
+    expect(vault.myCollection.cards['sv6-100']?.qty).toBe(1);
+    expect(vault.cachedSets['sv6']).toBeDefined();
+    expect(vault.cachedSets['sv6'].name).toContain('Crepuscolo Mascherato');
+    expect(vault.cachedSets['sv6'].cards.some((c) => c.cardId === 'sv6-100')).toBe(true);
+  });
 });

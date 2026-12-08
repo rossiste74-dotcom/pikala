@@ -12,10 +12,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
     "@capacitor/camera": "^7.0.1",
     "@capacitor/core": "^7.0.2",
     "@capacitor/filesystem": "^7.0.1",
     "@capacitor/share": "^7.0.1",
+    "idb": "^8.0.4",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

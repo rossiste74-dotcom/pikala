@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildEbaySoldSearchUrl, getCardPriceBreakdown } from '../services/pricingEngine';
 import { calculateTradeFairness } from '../services/tradeFairness';
 import type { CatalogCard } from '../types/vault';
 
@@ -51,5 +52,22 @@ describe('tradeFairness.ts — Semaforo Salva-Scambi [REQ-09]', () => {
     expect(res.hasEstimatedPrices).toBe(true);
     expect(res.giveTotalEur).toBeGreaterThan(res.receiveTotalEur);
     expect(res.light).toBe('red');
+  });
+
+  it('calcola sia il prezzo medio sia la fascia vendita Negozio/eBay e il link eBay venduti', () => {
+    const mid = getCardPriceBreakdown({ marketPriceEur: 10, rarity: 'Double Rare' });
+    expect(mid.marketEur).toBe(10);
+    expect(mid.retailMinEur).toBe(12.2);
+    expect(mid.retailMaxEur).toBe(13.8);
+    expect(mid.retailEbayEur).toBe(13);
+
+    const low = getCardPriceBreakdown({ marketPriceEur: 0.2, rarity: 'Common' });
+    expect(low.retailMinEur).toBeGreaterThanOrEqual(0.5);
+    expect(low.retailMaxEur).toBeGreaterThanOrEqual(1);
+
+    const ebayUrl = buildEbaySoldSearchUrl({ name: 'Pikachu ex', number: '057/191' });
+    expect(ebayUrl).toContain('ebay.it/sch/i.html');
+    expect(ebayUrl).toContain('LH_Sold=1');
+    expect(ebayUrl).toContain('Pikachu');
   });
 });

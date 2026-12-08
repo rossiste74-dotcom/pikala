@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
+import { STARTER_SETS_SEED } from '../data/starterSetsSeed';
+import {
+  clearAllCachedSetsFromIdb,
+  getAllCachedSetsFromIdb,
+  removeCachedSetFromIdb,
+  saveCachedSetToIdb,
+} from '../services/setCacheDb';
 import {
   adjustCardQty,
   applyTradeToVault,
   batchAddScannedCards,
-  cacheSetInVault,
   clearBrotherCollection,
-  clearNonSeedSetsFromCache,
   createProfileVault,
-  hydrateCachedSetsFromIdb,
+  createSeedSetsMap,
+  ensureCardsInCachedSetsSync,
   loadVaultFromStorage,
-  mergeDiscoveredCardsIntoCache,
-  removeSetFromCache,
+  mergeIdbSetsIntoCurrentVault,
   resetEntireVault,
   restoreFullVaultBackupJson,
+  saveVaultToStorage,
   toggleWishlist,
   updateProfile,
   updateScannerSettings,
@@ -29,20 +35,21 @@ import type {
 export function useVault() {
   const [vault, setVault] = useState<PikalaVault | null>(() => loadVaultFromStorage());
 
+  const hasVault = Boolean(vault);
   useEffect(() => {
-    if (!vault) return;
+    if (!hasVault) return;
     let active = true;
-    void hydrateCachedSetsFromIdb(vault).then((hydrated) => {
-      if (active && hydrated !== vault) {
-        setVault(hydrated);
-      }
+    void getAllCachedSetsFromIdb().then((idbSets) => {
+      if (!active || Object.keys(idbSets).length === 0) return;
+      setVault((current) => {
+        if (!current) return current;
+        return mergeIdbSetsIntoCurrentVault(current, idbSets);
+      });
     });
     return () => {
       active = false;
     };
-    // Idratiamo una volta quando esiste un vault attivo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(vault)]);
+  }, [hasVault]);
 
   const initProfile = useCallback((name: string, avatarId: string) => {
     const created = createProfileVault(name, avatarId);
@@ -80,20 +87,17 @@ export function useVault() {
   const saveFullSetCache = useCallback(async (newSet: CachedSetData) => {
     setVault((prev) => {
       if (!prev) return prev;
-      return {
+      const next: PikalaVault = {
         ...prev,
         cachedSets: {
           ...prev.cachedSets,
           [newSet.setId]: newSet,
         },
       };
+      saveVaultToStorage(next);
+      return next;
     });
-    setVault((current) => {
-      if (current) {
-        void cacheSetInVault(current, newSet);
-      }
-      return current;
-    });
+    await saveCachedSetToIdb(newSet);
   }, []);
 
   const mergeDiscoveredCards = useCallback(
@@ -102,30 +106,52 @@ export function useVault() {
       setNames?: Record<string, { name: string; totalCards: number }>
     ) => {
       if (cards.length === 0) return;
+      let setsToPersist: CachedSetData[] = [];
       setVault((prev) => {
         if (!prev) return prev;
-        void mergeDiscoveredCardsIntoCache(prev, cards, setNames).then((updated) => {
-          setVault(updated);
-        });
-        return prev;
+        const { nextVault, touchedSets } = ensureCardsInCachedSetsSync(prev, cards, setNames);
+        setsToPersist = touchedSets;
+        if (touchedSets.length > 0) {
+          saveVaultToStorage(nextVault);
+        }
+        return nextVault;
       });
+      if (setsToPersist.length > 0) {
+        await Promise.all(setsToPersist.map((s) => saveCachedSetToIdb(s)));
+      }
     },
     []
   );
 
   const deleteCachedSet = useCallback(async (setId: string) => {
+    await removeCachedSetFromIdb(setId);
     setVault((prev) => {
       if (!prev) return prev;
-      void removeSetFromCache(prev, setId).then((updated) => setVault(updated));
-      return prev;
+      const nextSets = { ...prev.cachedSets };
+      if (STARTER_SETS_SEED[setId]) {
+        nextSets[setId] = {
+          ...STARTER_SETS_SEED[setId],
+          cards: STARTER_SETS_SEED[setId].cards.map((c) => ({ ...c })),
+        };
+      } else {
+        delete nextSets[setId];
+      }
+      const nextVault: PikalaVault = { ...prev, cachedSets: nextSets };
+      saveVaultToStorage(nextVault);
+      return nextVault;
     });
   }, []);
 
   const clearExtraSetsCache = useCallback(async () => {
+    await clearAllCachedSetsFromIdb();
     setVault((prev) => {
       if (!prev) return prev;
-      void clearNonSeedSetsFromCache(prev).then((updated) => setVault(updated));
-      return prev;
+      const nextVault: PikalaVault = {
+        ...prev,
+        cachedSets: createSeedSetsMap(),
+      };
+      saveVaultToStorage(nextVault);
+      return nextVault;
     });
   }, []);
 

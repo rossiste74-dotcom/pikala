@@ -1,6 +1,6 @@
 export type ScanMode = 'single' | 'binder_3x3' | 'ai_multi';
 
-export type AppTab = 'binder' | 'trade' | 'siblings' | 'profile';
+export type AppTab = 'binder' | 'dashboard' | 'trade' | 'siblings' | 'profile';
 
 export interface CardEntry {
   cardId: string; // es. "sv3pt5-25" (Set ID + Number)

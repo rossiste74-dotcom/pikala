@@ -1,5 +1,6 @@
 import type { CachedSetData, CatalogCard, PikalaVault } from '../types/vault';
 import { searchCardsOnline } from './pokemonTcgApi';
+import { parseSearchQuery } from './tcgdexApi';
 
 export interface HybridSearchResult {
   cards: CatalogCard[];
@@ -27,6 +28,16 @@ export function searchLocalCatalog(
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return [];
 
+  const parsed = parseSearchQuery(query);
+  const queryNum = parsed.number
+    ? /^\d+$/.test(parsed.number)
+      ? stripLeadingZeros(parsed.number)
+      : parsed.number.toLowerCase()
+    : null;
+  const queryTotal = parsed.total ?? null;
+  const queryName = parsed.name.toLowerCase();
+  const querySetId = parsed.setId?.toLowerCase() ?? null;
+
   const allMap = new Map<string, CatalogCard>();
   for (const setData of Object.values(cachedSets)) {
     for (const card of setData.cards) {
@@ -47,19 +58,12 @@ export function searchLocalCatalog(
     }
   }
 
-  const slashMatch = /^0*(\d{1,3})\s*\/\s*0*(\d{1,3})$/.exec(trimmed);
-  const queryNum = slashMatch
-    ? stripLeadingZeros(slashMatch[1])
-    : /^\d{1,3}$/.test(trimmed)
-      ? stripLeadingZeros(trimmed)
-      : null;
-  const queryTotal = slashMatch ? Number(slashMatch[2]) : null;
-
   const scored: Array<{ card: CatalogCard; score: number }> = [];
 
   for (const card of allMap.values()) {
     const nameLower = card.name.toLowerCase();
     const cardIdLower = card.cardId.toLowerCase();
+    const cardSetLower = card.setId.toLowerCase();
     const numPart = normalizeCardNumberPart(card.number);
     const totalPart = card.number.includes('/') ? Number(card.number.split('/')[1]) : null;
 
@@ -67,9 +71,16 @@ export function searchLocalCatalog(
     if (cardIdLower === trimmed) {
       score = 100;
     } else if (queryNum) {
-      if (numPart === queryNum && (!queryTotal || totalPart === queryTotal)) {
-        score = queryTotal ? 98 : 90;
-      } else if (card.number.toLowerCase().includes(trimmed)) {
+      const numMatches = numPart === queryNum;
+      const totalMatches = !queryTotal || totalPart === queryTotal;
+      const setMatches = !querySetId || cardSetLower === querySetId;
+      const nameMatches = !queryName || nameLower.includes(queryName);
+
+      if (numMatches && totalMatches && setMatches && nameMatches) {
+        score = querySetId ? 99 : queryTotal ? 98 : queryName ? 95 : 90;
+      } else if (numMatches && !querySetId && !queryName && !queryTotal) {
+        score = 88;
+      } else if (!queryTotal && !querySetId && !queryName && card.number.toLowerCase().includes(trimmed)) {
         score = 60;
       }
     } else {

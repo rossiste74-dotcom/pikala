@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Edit3, Plus, Trash2 } from 'lucide-react';
+import { resolveExpansionBySetId } from '../../data/expansionCatalog';
 import type { CatalogCard, PikalaVault } from '../../types/vault';
 import { HybridSearchBar } from '../binder/HybridSearchBar';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -12,6 +13,7 @@ export interface ScannedReviewItem {
   matchedCard: CatalogCard | null;
   confidence: 'high' | 'medium' | 'low';
   selected: boolean;
+  quantity?: number;
 }
 
 interface BatchScanReviewProps {
@@ -41,6 +43,36 @@ export function BatchScanReview({
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
 
   const readyCards = items.filter((item) => item.selected && item.matchedCard !== null);
+  const totalCopiesReady = readyCards.reduce((sum, item) => sum + (item.quantity ?? 1), 0);
+  const newMatchedCount = items.filter(
+    (item) =>
+      item.matchedCard !== null &&
+      (vault.myCollection.cards[item.matchedCard.cardId]?.qty ?? 0) === 0
+  ).length;
+  const ownedMatchedCount = items.filter(
+    (item) =>
+      item.matchedCard !== null &&
+      (vault.myCollection.cards[item.matchedCard.cardId]?.qty ?? 0) >= 1
+  ).length;
+
+  const selectOnlyNewCards = () => {
+    onChangeItems(
+      items.map((item) => {
+        if (!item.matchedCard) return { ...item, selected: false };
+        const isNew = (vault.myCollection.cards[item.matchedCard.cardId]?.qty ?? 0) === 0;
+        return { ...item, selected: isNew };
+      })
+    );
+  };
+
+  const selectAllMatchedCards = () => {
+    onChangeItems(
+      items.map((item) => ({
+        ...item,
+        selected: item.matchedCard !== null,
+      }))
+    );
+  };
 
   const toggleItemSelection = (id: string) => {
     onChangeItems(
@@ -65,9 +97,14 @@ export function BatchScanReview({
   };
 
   const handleBatchSubmit = () => {
-    const cards = readyCards
-      .map((item) => item.matchedCard)
-      .filter((c): c is CatalogCard => c !== null);
+    const cards: CatalogCard[] = [];
+    for (const item of readyCards) {
+      if (!item.matchedCard) continue;
+      const copies = Math.max(1, item.quantity ?? 1);
+      for (let i = 0; i < copies; i++) {
+        cards.push(item.matchedCard);
+      }
+    }
     if (cards.length === 0) return;
     onConfirmAddCards(cards);
     onClose();
@@ -85,6 +122,25 @@ export function BatchScanReview({
           Controlla le carte riconosciute prima di aggiungerle al raccoglitore. Puoi correggere
           un abbinamento o ignorare eventuali slot vuoti.
         </p>
+
+        {ownedMatchedCount > 0 && newMatchedCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={selectOnlyNewCards}
+              className="min-h-9 px-3 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-xs"
+            >
+              Seleziona solo nuove ({newMatchedCount})
+            </button>
+            <button
+              type="button"
+              onClick={selectAllMatchedCards}
+              className="min-h-9 px-3 rounded-xl bg-slate-100 text-pikala-navy font-extrabold text-xs"
+            >
+              Seleziona tutte ({newMatchedCount + ownedMatchedCount})
+            </button>
+          </div>
+        )}
 
         {items.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm font-bold text-slate-500">
@@ -115,27 +171,46 @@ export function BatchScanReview({
                       />
                     </label>
 
-                    <img
-                      src={item.thumbnailDataUrl}
-                      alt={`Ritaglio ${item.slotLabel}`}
-                      className="w-12 h-16 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-100"
-                    />
+                    {item.thumbnailDataUrl && (
+                      <img
+                        src={item.thumbnailDataUrl}
+                        alt={`Ritaglio ${item.slotLabel}`}
+                        className="w-12 h-16 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-100"
+                      />
+                    )}
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                           {item.slotLabel}
                         </span>
-                        {item.matchedCard ? (
-                          <span
-                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                              item.confidence === 'high'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {item.confidence === 'high' ? 'Match Sicuro' : 'Da verificare'}
+                        {(item.quantity ?? 1) > 1 && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-pikala-blue">
+                            ×{item.quantity}
                           </span>
+                        )}
+                        {item.matchedCard ? (
+                          <>
+                            <span
+                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                                item.confidence === 'high'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {item.confidence === 'high' ? 'Match Sicuro' : 'Da verificare'}
+                            </span>
+                            {(vault.myCollection.cards[item.matchedCard.cardId]?.qty ?? 0) === 0 ? (
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Nuova
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-pikala-blue border border-blue-200">
+                                Già nel raccoglitore ×
+                                {vault.myCollection.cards[item.matchedCard.cardId]?.qty}
+                              </span>
+                            )}
+                          </>
                         ) : (
                           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
                             Non abbinata
@@ -157,15 +232,18 @@ export function BatchScanReview({
                             <p className="text-xs font-black text-pikala-navy truncate">
                               {item.matchedCard.name}
                             </p>
-                            <p className="text-[11px] font-semibold text-slate-500">
+                            <p className="text-[11px] font-semibold text-slate-500 truncate">
                               {item.matchedCard.number} ·{' '}
-                              <span className="uppercase">{item.matchedCard.setId}</span>
+                              {vault.cachedSets[item.matchedCard.setId]?.name ??
+                                resolveExpansionBySetId(item.matchedCard.setId)?.name ??
+                                item.matchedCard.setId.toUpperCase()}
                             </p>
                           </div>
                         </div>
                       ) : (
                         <p className="text-xs font-bold text-slate-600 mt-1">
-                          OCR: {item.detectedTextHint || 'testo non chiaro'}
+                          {item.thumbnailDataUrl ? 'OCR' : 'JSON'}:{' '}
+                          {item.detectedTextHint || 'testo non chiaro'}
                         </p>
                       )}
                     </div>
@@ -224,7 +302,7 @@ export function BatchScanReview({
             className="flex-1 min-h-12 px-5 rounded-2xl bg-pikala-yellow text-pikala-navy font-black text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-45"
           >
             {readyCards.length > 0 ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            Aggiungi {readyCards.length} {readyCards.length === 1 ? 'carta' : 'carte'} al
+            Aggiungi {totalCopiesReady} {totalCopiesReady === 1 ? 'carta' : 'carte'} al
             Raccoglitore
           </button>
         </div>
